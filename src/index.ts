@@ -381,6 +381,9 @@ if (env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET && tokens) {
       activities,
       tokens,
       onNewActivity: async (activity) => {
+        // ADR-021: first, so the coach's comment (and everything after it) already sees the
+        // planned session as done when it counts the week's sessions.
+        const planned = await planLinker.record(activity);
         await notifier.notify(
           activityText(activity, env.TIMEZONE, await summarizer.summarize(activity)),
         );
@@ -398,7 +401,7 @@ if (env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET && tokens) {
         }
         // After everything the athlete sees: a Strava API failure here is alerted by the
         // task runner and can't hold back the Telegram messages.
-        await planLinker.link(activity);
+        if (planned) await planLinker.annotate(activity, planned);
       },
       onDeauthorized: () => notifier.notify(stravaRevokedText()),
       logger,

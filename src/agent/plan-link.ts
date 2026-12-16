@@ -16,18 +16,23 @@ type LinkerDeps = {
   logger: Logger;
 };
 
+// Two steps, because they belong at opposite ends of a new activity's handling:
 export type PlanLinker = {
-  // Matches a new activity to the week's confirmed plan, records the match and the session's
-  // status (ADR-021), and gives the Strava activity the planned title and a plan/compliance description.
+  // Matches a new activity to the week's confirmed plan and records the match and the
+  // session's status (ADR-021). Runs before anything reads the plan for this activity (the
+  // coach's comment counts the week's done sessions), so the session already shows as done.
   // Returns the matched workout, or null when the activity wasn't a planned session.
-  link(activity: Activity): Promise<Workout | null>;
+  record(activity: Activity): Promise<Workout | null>;
+  // Gives the Strava activity the plan/compliance description. Runs last, so a Strava API
+  // failure can't hold back the Telegram messages.
+  annotate(activity: Activity, workout: Workout): Promise<void>;
 };
 
 export function createPlanLinker(deps: LinkerDeps): PlanLinker {
   const log = deps.logger.child({ module: "plan-link" });
 
   return {
-    async link(activity) {
+    async record(activity) {
       const stored = await deps.plans.forWeek(
         weekStart(localDate(activity.startedAt, deps.timeZone)),
       );
@@ -35,8 +40,8 @@ export function createPlanLinker(deps: LinkerDeps): PlanLinker {
       const matched = matchPlannedWorkout(activity, stored.plan.workouts, deps.timeZone);
       if (!matched || matched.id === undefined) return null;
 
-      // Recorded first, so a second activity that day can't take the same session even if
-      // the Strava update below fails.
+      // Recorded before the Strava update, so a second activity that day can't take the same
+      // session even if that update fails.
       const status = completionStatus(matched, activity.durationSeconds);
       if (matched.activity_id !== activity.id || matched.status !== status) {
         await deps.plans.setMatch(matched.id, activity.id, status);
@@ -45,18 +50,20 @@ export function createPlanLinker(deps: LinkerDeps): PlanLinker {
         { externalId: activity.externalId, workout: matched.title, status },
         "activity matched",
       );
+      return { ...matched, activity_id: activity.id, status };
+    },
 
-      if (activity.source !== "strava") return matched;
+    async annotate(activity, workout) {
+      if (activity.source !== "strava") return;
       if (!(await deps.canWrite())) {
         log.info("no activity:write scope, Strava activity left as is");
-        return matched;
+        return;
       }
-      const description = withPlanBlock(activity.notes, planBlock({ workout: matched, activity }));
+      const description = withPlanBlock(activity.notes, planBlock({ workout, activity }));
       const updated = await deps.strava.updateActivity(Number(activity.externalId), {
         description,
       });
       if (!updated) log.warn({ externalId: activity.externalId }, "activity gone before update");
-      return matched;
     },
   };
 }
