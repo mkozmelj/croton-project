@@ -7,6 +7,7 @@ import {
   completionSummary,
   formatRate,
 } from "../training/completion.js";
+import { plannedComparableSeconds } from "../training/plan.js";
 import { addDays } from "../utils/dates.js";
 
 // ADR-021 "The planner sees history": what plan generation gets of past sessions, so it can
@@ -88,7 +89,7 @@ export function sessionLine({ session, activity, feedback }: SessionRecord): str
   const head = `${session.date.slice(5)} ${JSON.stringify(session.title)}`;
   const main = mainSet(session.structure);
   const minutes = activity
-    ? `${session.activeMinutes}/${Math.round(activity.durationSeconds / 60)} min`
+    ? `${session.activeMinutes}/${Math.round(plannedComparableSeconds(activity) / 60)} min`
     : `${session.activeMinutes} min planned`;
   const outcome = [minutes, statusLabel(session.status)];
   if (feedback?.rpe != null) outcome.push(`RPE ${feedback.rpe}`);

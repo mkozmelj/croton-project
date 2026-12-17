@@ -1,5 +1,6 @@
 import { formatPace } from "../../agent/activity-format.js";
 import { sportEmoji } from "../../bot/html.js";
+import { plannedComparableSeconds } from "../../training/plan.js";
 import { lowerIsBetter } from "../../training/progress.js";
 import { esc } from "../../utils/html.js";
 import { progressChart } from "../charts.js";
@@ -58,7 +59,7 @@ export function typePage(model: TypeModel): string {
         activity?.avgPacePerKm && (session.sport === "run" || session.sport === "trail_run")
           ? formatPace(activity.avgPacePerKm)
           : "";
-      return `<tr><td><a href="${sessionPath(session.id)}">${esc(shortDate(session.date))}</a></td><td class="wrap">${sportEmoji(session.sport)} ${esc(session.title)}</td><td><span class="chip s-${session.status}">${statusLabel(session.status)}</span></td><td>${esc(`${session.activeMinutes}/${activity ? Math.round(activity.durationSeconds / 60) : "–"}`)}</td><td>${esc(value)}</td><td>${spec.metric === "duration" ? esc(pace) : ""}${activity?.avgHr ? ` ${activity.avgHr}` : ""}</td><td>${feedback?.rpe ?? ""}${feedback?.feel ? ` ${esc(feedback.feel)}` : ""}</td></tr>`;
+      return `<tr><td><a href="${sessionPath(session.id)}">${esc(shortDate(session.date))}</a></td><td class="wrap">${sportEmoji(session.sport)} ${esc(session.title)}</td><td><span class="chip s-${session.status}">${statusLabel(session.status)}</span></td><td>${esc(`${session.activeMinutes}/${activity ? Math.round(plannedComparableSeconds(activity) / 60) : "–"}`)}</td><td>${esc(value)}</td><td>${spec.metric === "duration" ? esc(pace) : ""}${activity?.avgHr ? ` ${activity.avgHr}` : ""}</td><td>${feedback?.rpe ?? ""}${feedback?.feel ? ` ${esc(feedback.feel)}` : ""}</td></tr>`;
     })
     .join("");
   const chartCard = chart

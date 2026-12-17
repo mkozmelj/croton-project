@@ -102,8 +102,8 @@ describe("createPlanLinker", () => {
     expect(plan()?.workouts.filter((w) => w.status === "done")).toHaveLength(2);
   });
 
-  it("does nothing without a plan or a matching session", async () => {
-    for (const workouts of [null, [workout({ sport: "swim" })]]) {
+  it("does nothing without a plan or a session that day", async () => {
+    for (const workouts of [null, [workout({ date: "2026-09-23" })]]) {
       const { linker, saves, updates } = setup(workouts);
       expect(await link(linker, storedActivity())).toBeNull();
       expect(saves).toHaveLength(0);

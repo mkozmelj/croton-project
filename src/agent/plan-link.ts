@@ -3,7 +3,7 @@ import type { Activity } from "../db/activities.js";
 import type { TrainingPlanStore } from "../db/training-plans.js";
 import type { StravaClient } from "../integrations/strava/client.js";
 import { planBlock, withPlanBlock } from "../integrations/strava/plan-description.js";
-import { completionStatus, type Workout } from "../training/plan.js";
+import { completionStatus, plannedComparableSeconds, type Workout } from "../training/plan.js";
 import { matchPlannedWorkout } from "../training/plan-match.js";
 import { localDate, weekStart } from "../utils/dates.js";
 
@@ -42,7 +42,7 @@ export function createPlanLinker(deps: LinkerDeps): PlanLinker {
 
       // Recorded before the Strava update, so a second activity that day can't take the same
       // session even if that update fails.
-      const status = completionStatus(matched, activity.durationSeconds);
+      const status = completionStatus(matched, plannedComparableSeconds(activity));
       if (matched.activity_id !== activity.id || matched.status !== status) {
         await deps.plans.setMatch(matched.id, activity.id, status);
       }

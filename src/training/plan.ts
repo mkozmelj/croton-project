@@ -253,8 +253,23 @@ export function activeMinutes(
   return total;
 }
 
-// ADR-021 v1 status of a matched session, by duration only: 80% of the active minutes or more
-// is done, less is partial (plan-match.ts already rejects under 40%). A legacy brick row
+// Sports where moving time leaves out the lifts, so elapsed time is what the plan meant.
+const LIFT_SPORTS: ReadonlySet<string> = new Set(["alpine_ski", "snowboard"]);
+
+// An activity's time to set against a planned session: moving time, but elapsed time for a
+// lift-served sport (a ski day's moving time is about half the day on the hill).
+export function plannedComparableSeconds(activity: {
+  sport: string;
+  durationSeconds: number;
+  elapsedSeconds?: number | null;
+}): number {
+  if (LIFT_SPORTS.has(activity.sport) && activity.elapsedSeconds) return activity.elapsedSeconds;
+  return activity.durationSeconds;
+}
+
+// ADR-021 v1 status of a matched session, by duration only (plannedComparableSeconds): 80% of
+// the active minutes or more
+// is done, less is partial. A legacy brick row
 // covers two activities, so either one completes it.
 export function completionStatus(
   workout: Pick<WorkoutInput, "sport" | "duration_minutes" | "active_minutes" | "steps">,

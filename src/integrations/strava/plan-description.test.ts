@@ -23,7 +23,9 @@ const tempo: Workout = {
 };
 
 const run = {
+  sport: "run",
   durationSeconds: 58 * 60,
+  elapsedSeconds: 61 * 60,
   distanceMeters: 12_000,
   avgHr: 152,
   avgPacePerKm: 252,
@@ -53,6 +55,17 @@ describe("planBlock", () => {
     expect(planBlock({ workout: test, activity: run })).toContain("Test: 30-min run LTHR test");
     const brick = { ...tempo, sport: "brick" as const };
     expect(planBlock({ workout: brick, activity: run })).toContain("Duration: 58 min\n");
+  });
+
+  it("counts a ski day's elapsed time, since its moving time leaves out the lifts", () => {
+    const skiDay = { ...tempo, sport: "other" as const, duration_minutes: 270 };
+    const ski = {
+      ...run,
+      sport: "alpine_ski",
+      durationSeconds: 128 * 60,
+      elapsedSeconds: 262 * 60,
+    };
+    expect(planBlock({ workout: skiDay, activity: ski })).toContain("Duration: 262 / 270 min\n");
   });
 });
 

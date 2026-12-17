@@ -4,6 +4,7 @@ import {
   completionStatus,
   isRestDayEntry,
   planIssues,
+  plannedComparableSeconds,
   storedPlanSchema,
   type WeekPlanInput,
   type WorkoutInput,
@@ -168,6 +169,20 @@ describe("completionStatus", () => {
 
   it("counts any activity on an old single-brick session as done", () => {
     expect(completionStatus(workout({ sport: "brick", duration_minutes: 120 }), 600)).toBe("done");
+  });
+});
+
+describe("plannedComparableSeconds", () => {
+  it("uses moving time, but elapsed time for a lift-served sport", () => {
+    const times = { durationSeconds: 128 * 60, elapsedSeconds: 262 * 60 };
+    expect(plannedComparableSeconds({ sport: "run", ...times })).toBe(128 * 60);
+    expect(plannedComparableSeconds({ sport: "alpine_ski", ...times })).toBe(262 * 60);
+    expect(plannedComparableSeconds({ sport: "snowboard", ...times })).toBe(262 * 60);
+    // Skinning up is moving time, so a ski tour keeps it.
+    expect(plannedComparableSeconds({ sport: "backcountry_ski", ...times })).toBe(128 * 60);
+    expect(
+      plannedComparableSeconds({ sport: "alpine_ski", durationSeconds: 600, elapsedSeconds: null }),
+    ).toBe(600);
   });
 });
 

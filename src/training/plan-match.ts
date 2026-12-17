@@ -1,18 +1,19 @@
 import { localDate, localMidnight } from "../utils/dates.js";
-import { activeMinutes, type Workout } from "./plan.js";
+import { activeMinutes, plannedComparableSeconds, type Workout } from "./plan.js";
 
 // Which planned workout a synced activity fulfilled. Used for the feedback questions
 // (ADR-018) and to give the Strava activity the planned session's title and description.
 
-// Plan sports that a synced activity of this sport can fulfil, best fit first.
+// Plan sports that a synced activity of this sport fits best, best fit first. Only used to
+// choose between several sessions on the same day: the day alone decides whether it matches.
 const PLAN_SPORTS_FOR: Record<string, readonly string[]> = {
   run: ["run", "trail_run", "brick"],
   trail_run: ["trail_run", "run", "brick"],
   bike: ["bike", "brick"],
 };
 
-// Outside this share of the planned duration it was a different session (a 15-minute jog
-// on a long-run day, a commute ride on a bike-intervals day).
+// Within this share of the planned duration it more likely was that session than another
+// one on the same day.
 const MIN_DURATION_SHARE = 0.4;
 const MAX_DURATION_SHARE = 2.5;
 
@@ -21,11 +22,13 @@ export type MatchableActivity = {
   sport: string;
   startedAt: Date;
   durationSeconds: number;
+  elapsedSeconds?: number | null;
 };
 
-// The planned workout this activity most likely was: same local day, a matching sport and a
-// plausible duration, not already fulfilled by another activity. Among several, the one it
-// was already matched to wins, then the closer sport, then the closer start time.
+// The planned workout this activity most likely was: any session on the same local day that
+// no other activity fulfilled yet, whatever the sport or duration (a ski tour on a run day
+// still counts). Among several, the one it was already matched to wins, then the closer
+// sport, then a plausible duration, then the closer start time.
 export function matchPlannedWorkout<T extends Workout>(
   activity: MatchableActivity,
   workouts: readonly T[],
@@ -37,16 +40,17 @@ export function matchPlannedWorkout<T extends Workout>(
     (activity.startedAt.getTime() - localMidnight(day, timeZone).getTime()) / 60_000;
 
   const scored = workouts.flatMap((workout) => {
-    if (workout.date !== day || !sports.includes(workout.sport)) return [];
+    if (workout.date !== day) return [];
     const linked = workout.activity_id ?? null;
     if (linked !== null && linked !== activity.id) return [];
-    if (!plausibleDuration(workout, activity.durationSeconds)) return [];
+    const sportRank = sports.indexOf(workout.sport);
     return [
       {
         workout,
         rank: [
           linked === activity.id ? 0 : 1,
-          sports.indexOf(workout.sport),
+          sportRank === -1 ? sports.length : sportRank,
+          plausibleDuration(workout, plannedComparableSeconds(activity)) ? 0 : 1,
           Math.abs(minuteOfDay(workout.start_time) - startMinute),
         ],
       },

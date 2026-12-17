@@ -83,16 +83,30 @@ describe("matchPlannedWorkout", () => {
     expect(title(matchPlannedWorkout(short, [swim], TZ))).toBe("Swim");
   });
 
-  it("ignores an activity far shorter or longer than planned, except for a brick", () => {
-    const long = [workout({ duration_minutes: 120, title: "Long run" })];
-    expect(matchPlannedWorkout({ ...run, durationSeconds: 15 * 60 }, long, TZ)).toBeUndefined();
-    expect(matchPlannedWorkout({ ...run, durationSeconds: 400 * 60 }, long, TZ)).toBeUndefined();
-    expect(title(matchPlannedWorkout({ ...run, durationSeconds: 60 * 60 }, long, TZ))).toBe(
-      "Long run",
+  it("matches any session on the same day, whatever the sport or duration", () => {
+    const monday = [workout({ title: "Easy run", duration_minutes: 45 })];
+    const skiTour = { ...run, sport: "backcountry_ski", durationSeconds: 4 * 60 * 60 };
+    expect(title(matchPlannedWorkout(skiTour, monday, TZ))).toBe("Easy run");
+    expect(title(matchPlannedWorkout({ ...run, durationSeconds: 10 * 60 }, monday, TZ))).toBe(
+      "Easy run",
     );
-    const brick = [workout({ sport: "brick", duration_minutes: 120, title: "Brick" })];
-    expect(title(matchPlannedWorkout({ ...run, durationSeconds: 15 * 60 }, brick, TZ))).toBe(
-      "Brick",
-    );
+    expect(matchPlannedWorkout(skiTour, [workout({ date: "2026-09-21" })], TZ)).toBeUndefined();
+  });
+
+  it("prefers a fitting sport, then a plausible duration, over the closer start time", () => {
+    const workouts = [
+      workout({ sport: "strength", start_time: "07:00", title: "Gym" }),
+      workout({ start_time: "06:00", duration_minutes: 120, title: "Long run" }),
+      workout({ start_time: "18:00", duration_minutes: 40, title: "Evening run" }),
+    ];
+    expect(title(matchPlannedWorkout(run, workouts, TZ))).toBe("Evening run");
+    expect(title(matchPlannedWorkout(run, workouts.slice(0, 2), TZ))).toBe("Long run");
+    const brick = [
+      workout({ sport: "brick", duration_minutes: 120, title: "Brick" }),
+      workout({ start_time: "07:00", duration_minutes: 120, title: "Long run" }),
+    ];
+    expect(
+      title(matchPlannedWorkout({ ...run, sport: "bike", durationSeconds: 15 * 60 }, brick, TZ)),
+    ).toBe("Brick");
   });
 });

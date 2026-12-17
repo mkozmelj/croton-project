@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   completionStatus,
   isRestDayEntry,
+  plannedComparableSeconds,
   sortedWorkouts,
   storedWorkoutSchema,
   type Workout,
@@ -23,7 +24,13 @@ const legacyPlan = z.object({
   workouts: z.array(storedWorkoutSchema.extend({ strava_activity_id: z.string().nullish() })),
 });
 
-type Linked = { id: number; externalId: string; durationSeconds: number };
+type Linked = {
+  id: number;
+  externalId: string;
+  sport: string;
+  durationSeconds: number;
+  elapsedSeconds: number | null;
+};
 
 export async function moveLegacyPlanSessions(
   db: Database,
@@ -51,7 +58,9 @@ export async function moveLegacyPlanSessions(
             .select({
               id: activities.id,
               externalId: activities.externalId,
+              sport: activities.sport,
               durationSeconds: activities.durationSeconds,
+              elapsedSeconds: activities.elapsedSeconds,
             })
             .from(activities)
             .where(inArray(activities.externalId, externalIds))
@@ -78,7 +87,7 @@ export async function moveLegacyPlanSessions(
             key: `legacy:${week.weekStart}:${index}`,
             ...rowValues(workout, week.weekStart),
             status: activity
-              ? completionStatus(workout, activity.durationSeconds)
+              ? completionStatus(workout, plannedComparableSeconds(activity))
               : past
                 ? "skipped"
                 : "upcoming",

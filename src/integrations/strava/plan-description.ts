@@ -1,6 +1,6 @@
 import { formatKm, formatPace } from "../../agent/activity-format.js";
 import type { Activity } from "../../db/activities.js";
-import { activeMinutes, type Workout } from "../../training/plan.js";
+import { activeMinutes, plannedComparableSeconds, type Workout } from "../../training/plan.js";
 
 // The block a matched Strava activity gets in its description: a short plain-text
 // comparison of what was done and what was planned. Strava descriptions are usually public,
@@ -23,14 +23,20 @@ type BlockInput = {
   workout: Workout;
   activity: Pick<
     Activity,
-    "durationSeconds" | "distanceMeters" | "avgHr" | "avgPacePerKm" | "avgPower"
+    | "sport"
+    | "durationSeconds"
+    | "elapsedSeconds"
+    | "distanceMeters"
+    | "avgHr"
+    | "avgPacePerKm"
+    | "avgPower"
   >;
 };
 
 export function planBlock({ workout, activity }: BlockInput): string {
   const lines = [`${PLAN_BLOCK_START} ${workout.title} (${workout.intensity})`];
 
-  const done = Math.round(activity.durationSeconds / 60);
+  const done = Math.round(plannedComparableSeconds(activity) / 60);
   // A brick's plan entry covers both activities, so a comparison would mislead.
   lines.push(
     workout.sport === "brick" || workout.duration_minutes <= 0

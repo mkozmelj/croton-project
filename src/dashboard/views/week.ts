@@ -2,7 +2,7 @@ import { sportEmoji } from "../../bot/html.js";
 import type { ActivitySummary } from "../../db/activities.js";
 import type { SessionRecord } from "../../db/planned-workouts.js";
 import { formatRate, longerThanPlanned } from "../../training/completion.js";
-import type { WeekHeader } from "../../training/plan.js";
+import { plannedComparableSeconds, type WeekHeader } from "../../training/plan.js";
 import { addDays } from "../../utils/dates.js";
 import { esc } from "../../utils/html.js";
 import type { WeekModel } from "../models.js";
@@ -24,7 +24,7 @@ export const sessionPath = (id: number) => `${DASHBOARD_PATH}/session/${id}`;
 
 export function sessionRow({ session, activity }: SessionRecord): string {
   const actual = activity
-    ? `<span class="v">${esc(activityShort(activity))}</span>${session.status === "done" && longerThanPlanned(session.activeMinutes, activity.durationSeconds) ? "<small>longer than planned</small>" : ""}`
+    ? `<span class="v">${esc(activityShort(activity))}</span>${session.status === "done" && longerThanPlanned(session.activeMinutes, plannedComparableSeconds(activity)) ? "<small>longer than planned</small>" : ""}`
     : "";
   return `<a class="row s-${session.status}" href="${sessionPath(session.id)}"><span class="icon" aria-hidden="true">${sportEmoji(session.sport)}</span><span class="main"><span class="title">${esc(session.title)}</span><span class="meta">${esc(typeLabel(session.sessionType))} · ${esc(minutes(session.activeMinutes))} planned</span></span><span class="side">${actual}<span class="chip">${statusLabel(session.status)}</span></span></a>`;
 }

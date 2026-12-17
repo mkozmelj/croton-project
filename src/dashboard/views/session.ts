@@ -5,7 +5,7 @@ import type { ActivityFeedback } from "../../db/activity-feedback.js";
 import type { SessionRecord } from "../../db/planned-workouts.js";
 import { workoutOf } from "../../db/training-plans.js";
 import { longerThanPlanned } from "../../training/completion.js";
-import type { Step, StepBlock } from "../../training/plan.js";
+import { plannedComparableSeconds, type Step, type StepBlock } from "../../training/plan.js";
 import { esc } from "../../utils/html.js";
 import {
   DASHBOARD_PATH,
@@ -166,7 +166,7 @@ export function sessionPage(record: SessionRecord): string {
   const longer =
     activity &&
     session.status === "done" &&
-    longerThanPlanned(session.activeMinutes, activity.durationSeconds)
+    longerThanPlanned(session.activeMinutes, plannedComparableSeconds(activity))
       ? " · longer than planned"
       : "";
   const done = activity
